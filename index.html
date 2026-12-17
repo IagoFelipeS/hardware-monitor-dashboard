@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Painel de Hardware</title>
+<style>
+:root{--bg:#07090d;--line:#1c2230;--txt:#e6ebf5;--mut:#7d879c;--cpu:#22d3ee;--gpu:#f43f5e;--ram:#a78bfa;--net:#34d399;--warn:#f59e0b;--hot:#ef4444}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden}
+body{background:radial-gradient(1200px 600px at 15% -10%,#12203a66,transparent),radial-gradient(900px 500px at 110% 110%,#3a122044,transparent),var(--bg);
+  color:var(--txt);font-family:"Segoe UI",system-ui,sans-serif;cursor:none;
+  display:grid;grid-template-rows:auto 1fr auto;gap:2.2vh;padding:3.5vh 3vw;transition:transform 2s}
+header{display:flex;justify-content:space-between;align-items:flex-end}
+#clock{font-size:10vh;font-weight:200;line-height:1;font-variant-numeric:tabular-nums}
+#date{color:var(--mut);font-size:2.4vh;margin-top:.8vh}
+#status{font-size:1.6vh;color:var(--mut);display:flex;gap:.6em;align-items:center}
+.dot{width:.8em;height:.8em;border-radius:50%;background:var(--net);box-shadow:0 0 10px var(--net);animation:pulse 2s infinite}
+.demo .dot{background:var(--warn);box-shadow:0 0 10px var(--warn)}
+@keyframes pulse{50%{opacity:.35}}
+main{display:grid;grid-template-columns:repeat(3,1fr);gap:2vw;min-height:0}
+.card{--c:var(--cpu);background:linear-gradient(180deg,#121722,#0b0f16);border:1px solid var(--line);border-radius:22px;
+  padding:3vh 1.6vw 2vh;display:flex;flex-direction:column;gap:2.2vh;min-height:0;position:relative;overflow:hidden}
+.card::before{content:"";position:absolute;inset:0 0 auto 0;height:3px;background:var(--c);box-shadow:0 0 20px var(--c)}
+.gpu{--c:var(--gpu)}.ram{--c:var(--ram)}.net{--c:var(--net)}
+.head{display:flex;justify-content:space-between;align-items:baseline;gap:1em}
+.title{font-size:2.6vh;font-weight:600;letter-spacing:.2em;color:var(--c)}
+.name{color:var(--mut);font-size:1.5vh;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gauge{position:relative;height:24vh;aspect-ratio:1;margin:0 auto}
+.gauge svg{width:100%;height:100%;transform:rotate(135deg)}
+.gauge circle{fill:none;stroke-width:7;stroke-linecap:round;stroke-dasharray:197.92 263.89}
+.gauge .track{stroke:#1b2130}
+.gauge .bar{stroke:var(--c);filter:drop-shadow(0 0 5px var(--c));stroke-dashoffset:197.92;transition:stroke-dashoffset .9s ease}
+.gauge .val{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.big{font-size:7vh;font-weight:300;font-variant-numeric:tabular-nums;line-height:1}
+.big small{font-size:2.6vh;color:var(--mut);margin-left:.1em}
+.lbl{font-size:1.4vh;color:var(--mut);letter-spacing:.2em;margin-top:.8vh}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:1vw;border-top:1px solid var(--line);padding-top:2vh}
+.k{font-size:1.3vh;color:var(--mut);letter-spacing:.14em}
+.v{font-size:3vh;font-variant-numeric:tabular-nums;margin-top:.4vh;transition:color .5s}
+.v small{font-size:1.5vh;color:var(--mut);margin-left:.15em}
+.v.warn{color:var(--warn)}.v.hot{color:var(--hot)}
+canvas{width:100%;flex:1;min-height:5vh;display:block}
+footer.card{flex-direction:row;align-items:center;gap:3vw;padding:2vh 2vw}
+footer .stats{border:0;padding:0;grid-template-columns:auto auto;gap:3vw;flex:none}
+footer canvas{height:9vh;flex:1}
+.up{color:var(--cpu)}.down{color:var(--net)}
+</style>
+</head>
+<body>
+<header>
+  <div><div id="clock">--:--</div><div id="date"></div></div>
+  <div id="status"><span class="dot"></span><span id="statusTxt">conectando…</span></div>
+</header>
+
+<main>
+  <section class="card cpu">
+    <div class="head"><span class="title">CPU</span><span class="name" id="cpu-name"></span></div>
+    <div class="gauge"><svg viewBox="0 0 100 100"><circle class="track" cx="50" cy="50" r="42"/><circle class="bar" id="cpu-g" cx="50" cy="50" r="42"/></svg>
+      <div class="val"><div class="big"><span id="cpu-v">--</span><small>%</small></div><div class="lbl">USO</div></div></div>
+    <div class="stats">
+      <div><div class="k">TEMPERATURA</div><div class="v" id="cpu-temp">--</div></div>
+      <div><div class="k">CLOCK</div><div class="v" id="cpu-clk">--</div></div>
+      <div><div class="k">CONSUMO</div><div class="v" id="cpu-pwr">--</div></div>
+    </div>
+    <canvas id="cpu-s"></canvas>
+  </section>
+
+  <section class="card gpu">
+    <div class="head"><span class="title">GPU</span><span class="name" id="gpu-name"></span></div>
+    <div class="gauge"><svg viewBox="0 0 100 100"><circle class="track" cx="50" cy="50" r="42"/><circle class="bar" id="gpu-g" cx="50" cy="50" r="42"/></svg>
+      <div class="val"><div class="big"><span id="gpu-v">--</span><small>%</small></div><div class="lbl">USO</div></div></div>
+    <div class="stats">
+      <div><div class="k">TEMPERATURA</div><div class="v" id="gpu-temp">--</div></div>
+      <div><div class="k">VRAM</div><div class="v" id="gpu-vram">--</div></div>
+      <div><div class="k">CONSUMO</div><div class="v" id="gpu-pwr">--</div></div>
+    </div>
+    <canvas id="gpu-s"></canvas>
+  </section>
+
+  <section class="card ram">
+    <div class="head"><span class="title">MEMÓRIA</span><span class="name" id="ram-name"></span></div>
+    <div class="gauge"><svg viewBox="0 0 100 100"><circle class="track" cx="50" cy="50" r="42"/><circle class="bar" id="ram-g" cx="50" cy="50" r="42"/></svg>
+      <div class="val"><div class="big"><span id="ram-v">--</span><small>%</small></div><div class="lbl">EM USO</div></div></div>
+    <div class="stats">
+      <div><div class="k">USADA</div><div class="v" id="ram-used">--</div></div>
+      <div><div class="k">LIVRE</div><div class="v" id="ram-free">--</div></div>
+      <div><div class="k">TOTAL</div><div class="v" id="ram-total">--</div></div>
+    </div>
+    <canvas id="ram-s"></canvas>
+  </section>
+</main>
+
+<footer class="card net">
+  <span class="title">REDE</span>
+  <div class="stats">
+    <div><div class="k">↓ DOWNLOAD</div><div class="v down" id="net-down">--</div></div>
+    <div><div class="k">↑ UPLOAD</div><div class="v up" id="net-up">--</div></div>
+  </div>
+  <canvas id="net-s"></canvas>
+</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+const HIST = 120, ARC = 197.92;
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const COL = {cpu: css('--cpu'), gpu: css('--gpu'), ram: css('--ram'), net: css('--net')};
+const hist = {cpu: [], gpu: [], ram: [], down: [], up: []};
+const push = (k, v) => { hist[k].push(isFinite(v) ? v : 0); if (hist[k].length > HIST) hist[k].shift(); };
+const clamp = v => Math.max(0, Math.min(1, v));
+const fmt = (v, d = 0) => isFinite(v) ? v.toLocaleString('pt-BR', {minimumFractionDigits: d, maximumFractionDigits: d}) : '--';
+
+/* ---------- leitura do JSON do LibreHardwareMonitor ---------- */
+const num = s => {
+  let m = String(s ?? '').match(/-?[\d.,]*\d/); if (!m) return NaN; m = m[0];
+  if (m.includes(',') && m.includes('.')) m = m.lastIndexOf(',') > m.lastIndexOf('.') ? m.replace(/\./g, '').replace(',', '.') : m.replace(/,/g, '');
+  else m = m.replace(',', '.');
+  return parseFloat(m);
+};
+const unitOf = s => String(s ?? '').replace(/[-\d.,\s]/g, '');
+
+function kindOf(n) {
+  const img = (n.ImageURL || '').toLowerCase(), id = (n.HardwareId || '').toLowerCase(), t = n.Text || '';
+  if (/cpu\.png/.test(img) || /cpu\/\d+$/.test(id) || /ryzen|athlon|xeon|intel.*core|core\(tm\)/i.test(t)) return 'cpu';
+  if (/(ati|amd|nvidia|intel)\.png/.test(img) || /^\/gpu/.test(id) || /radeon|geforce|nvidia/i.test(t)) return 'gpu';
+  if (/ram\.png/.test(img) || /^\/ram/.test(id)) return 'ram';
+  if (/nic\.png/.test(img) || /^\/nic/.test(id)) return 'net';
+  if (/(hdd|mainboard|chip|nvme|ssd)/.test(img)) return 'other';
+  return null;
+}
+
+function walk(n, hw, cat, out) {
+  const kids = n.Children || [];
+  if (!kids.length) {
+    if (hw && n.Value && String(n.Value).trim())
+      out.push({hw, cat, text: n.Text || '', value: num(n.Value), unit: unitOf(n.Value)});
+    return out;
+  }
+  const k = kindOf(n);
+  if (k) hw = {kind: k, name: n.Text};
+  else if (hw) cat = n.Text;
+  kids.forEach(c => walk(c, hw, cat, out));
+  return out;
+}
+
+const toGB = s => !s ? NaN : /^MB/i.test(s.unit) ? s.value / 1024 : s.value;
+const toBps = s => s.value * ({'B/s': 1, 'KB/s': 1024, 'MB/s': 1048576, 'GB/s': 1073741824}[s.unit] || 1);
+
+function parse(json) {
+  const all = walk(json, null, null, []);
+  const groupBest = (kind, score) => {
+    const names = [...new Set(all.filter(s => s.hw.kind === kind).map(s => s.hw.name))];
+    names.sort((a, b) => score(b) - score(a));
+    return {name: names[0] || '', list: all.filter(s => s.hw.kind === kind && s.hw.name === names[0])};
+  };
+  const cpu = groupBest('cpu', () => 0);
+  const gpu = groupBest('gpu', n => /radeon|rx |geforce|rtx|gtx|arc/i.test(n) ? 2 : 1);
+  const ram = groupBest('ram', n => /virtual/i.test(n) ? 0 : 1);
+  const f = (l, cat, re) => l.find(s => s.cat === cat && re.test(s.text));
+  const v = (l, cat, re) => f(l, cat, re)?.value ?? NaN;
+  const maxOf = arr => arr.length ? Math.max(...arr) : NaN;
+
+  const cpuTemps = cpu.list.filter(s => s.cat === 'Temperatures').map(s => s.value);
+  const cores = cpu.list.filter(s => s.cat === 'Clocks' && /core #\d+/i.test(s.text)).map(s => s.value);
+  const gpuTemps = gpu.list.filter(s => s.cat === 'Temperatures').map(s => s.value);
+  const vram = gpu.list.filter(s => /Data/.test(s.cat));
+  const nets = all.filter(s => s.hw.kind === 'net' && s.cat === 'Throughput');
+  const ramUsed = v(ram.list, 'Data', /Memory Used/i), ramAvail = v(ram.list, 'Data', /Memory Available/i);
+
+  return {
+    cpuName: cpu.name,
+    cpuLoad: v(cpu.list, 'Load', /CPU Total/i),
+    cpuTemp: v(cpu.list, 'Temperatures', /Tctl|Tdie|Package/i) || maxOf(cpuTemps),
+    cpuClock: maxOf(cores),
+    cpuPower: v(cpu.list, 'Powers', /Package/i),
+    gpuName: gpu.name,
+    gpuLoad: v(gpu.list, 'Load', /GPU Core/i),
+    gpuTemp: v(gpu.list, 'Temperatures', /GPU Core/i) || maxOf(gpuTemps),
+    gpuPower: v(gpu.list, 'Powers', /GPU Package|GPU Core|Total/i),
+    vramUsed: toGB(vram.find(s => /Memory Used/i.test(s.text))),
+    vramTotal: toGB(vram.find(s => /Memory Total/i.test(s.text))),
+    ramName: ram.name,
+    ramLoad: v(ram.list, 'Load', /^Memory$/i),
+    ramUsed, ramAvail,
+    down: nets.filter(s => /Download/i.test(s.text)).reduce((a, s) => a + toBps(s), 0),
+    up: nets.filter(s => /Upload/i.test(s.text)).reduce((a, s) => a + toBps(s), 0),
+  };
+}
+
+/* ---------- modo demonstração ---------- */
+const D = {cpu: 25, gpu: 35, ram: 48, down: 2e6, up: 3e5};
+const rw = (v, lo, hi, s) => Math.max(lo, Math.min(hi, v + (Math.random() - .5) * s));
+function fake() {
+  D.cpu = rw(D.cpu, 3, 97, 16); D.gpu = rw(D.gpu, 2, 99, 18); D.ram = rw(D.ram, 40, 70, 2);
+  D.down = rw(D.down, 0, 12e6, 3e6); D.up = rw(D.up, 0, 2e6, 4e5);
+  return {cpuName: 'AMD Ryzen 5 5600 · demo', cpuLoad: D.cpu, cpuTemp: 42 + D.cpu * .42, cpuClock: 3500 + D.cpu * 9, cpuPower: 18 + D.cpu * .7,
+    gpuName: 'AMD Radeon RX 6600 · demo', gpuLoad: D.gpu, gpuTemp: 38 + D.gpu * .45, gpuPower: 12 + D.gpu * 1.1, vramUsed: 1.2 + D.gpu * .05, vramTotal: 8,
+    ramName: '16 GB · demo', ramLoad: D.ram, ramUsed: 16 * D.ram / 100, ramAvail: 16 * (1 - D.ram / 100), down: D.down, up: D.up};
+}
+
+/* ---------- desenho ---------- */
+function gauge(k, p) { $(k + '-g').style.strokeDashoffset = ARC * (1 - clamp((p || 0) / 100)); $(k + '-v').textContent = fmt(p); }
+function temp(id, t) {
+  const el = $(id); el.innerHTML = isFinite(t) ? fmt(t) + '<small>°C</small>' : '--';
+  el.className = 'v' + (t >= 85 ? ' hot' : t >= 70 ? ' warn' : '');
+}
+const unitTxt = (id, v, u, d = 0) => $(id).innerHTML = isFinite(v) ? fmt(v, d) + '<small>' + u + '</small>' : '--';
+function speed(b) {
+  if (!isFinite(b)) return '--';
+  const [v, u] = b >= 1048576 ? [b / 1048576, 'MB/s'] : [b / 1024, 'KB/s'];
+  return fmt(v, v < 10 ? 1 : 0) + '<small>' + u + '</small>';
+}
+
+function spark(id, series, fixedMax) {
+  const c = $(id), dpr = devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
+  if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+  const x = c.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, w, h);
+  x.strokeStyle = '#ffffff0b'; x.lineWidth = 1;
+  for (let i = 1; i < 4; i++) { const y = Math.round(h * i / 4) + .5; x.beginPath(); x.moveTo(0, y); x.lineTo(w, y); x.stroke(); }
+  const max = fixedMax || Math.max(1, ...series.flatMap(s => s.data)) * 1.2, step = w / (HIST - 1);
+  for (const {data, color} of series) {
+    if (data.length < 2) continue;
+    const off = w - (data.length - 1) * step;
+    const pts = data.map((v, i) => [off + i * step, h - clamp(v / max) * (h - 4) - 2]);
+    const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, color + '55'); g.addColorStop(1, color + '00');
+    x.beginPath(); pts.forEach(([px, py], i) => i ? x.lineTo(px, py) : x.moveTo(px, py));
+    x.lineTo(pts.at(-1)[0], h); x.lineTo(pts[0][0], h); x.closePath(); x.fillStyle = g; x.fill();
+    x.beginPath(); pts.forEach(([px, py], i) => i ? x.lineTo(px, py) : x.moveTo(px, py));
+    x.strokeStyle = color; x.lineWidth = 2; x.shadowColor = color; x.shadowBlur = 8; x.stroke(); x.shadowBlur = 0;
+  }
+}
+
+function render(d) {
+  $('cpu-name').textContent = d.cpuName; $('gpu-name').textContent = d.gpuName; $('ram-name').textContent = d.ramName;
+  gauge('cpu', d.cpuLoad); gauge('gpu', d.gpuLoad); gauge('ram', d.ramLoad);
+  temp('cpu-temp', d.cpuTemp); temp('gpu-temp', d.gpuTemp);
+  unitTxt('cpu-clk', d.cpuClock / 1000, 'GHz', 2); unitTxt('cpu-pwr', d.cpuPower, 'W'); unitTxt('gpu-pwr', d.gpuPower, 'W');
+  $('gpu-vram').innerHTML = isFinite(d.vramUsed) ? fmt(d.vramUsed, 1) + '<small>' + (isFinite(d.vramTotal) ? '/ ' + fmt(d.vramTotal) + ' GB' : 'GB') + '</small>' : '--';
+  unitTxt('ram-used', d.ramUsed, 'GB', 1); unitTxt('ram-free', d.ramAvail, 'GB', 1); unitTxt('ram-total', d.ramUsed + d.ramAvail, 'GB', 0);
+  $('net-down').innerHTML = speed(d.down); $('net-up').innerHTML = speed(d.up);
+  push('cpu', d.cpuLoad); push('gpu', d.gpuLoad); push('ram', d.ramLoad); push('down', d.down); push('up', d.up);
+  spark('cpu-s', [{data: hist.cpu, color: COL.cpu}], 100);
+  spark('gpu-s', [{data: hist.gpu, color: COL.gpu}], 100);
+  spark('ram-s', [{data: hist.ram, color: COL.ram}], 100);
+  spark('net-s', [{data: hist.down, color: COL.net}, {data: hist.up, color: COL.cpu}]);
+}
+
+/* ---------- loop ---------- */
+let everOk = false, fails = 0;
+function setStatus(demo) {
+  document.body.classList.toggle('demo', demo);
+  $('statusTxt').textContent = demo ? 'modo demo · LibreHardwareMonitor não encontrado' : 'ao vivo · LibreHardwareMonitor';
+}
+async function tick() {
+  try {
+    if (location.protocol === 'file:') throw 0;
+    const r = await fetch('/data.json', {cache: 'no-store'});
+    if (!r.ok) throw 0;
+    render(parse(await r.json())); everOk = true; fails = 0; setStatus(false);
+  } catch {
+    if (everOk && ++fails < 3) return;          // tolera uma falha rápida
+    render(fake()); setStatus(true);
+  }
+}
+function clock() {
+  const n = new Date();
+  $('clock').textContent = n.toLocaleTimeString('pt-BR', {hour: '2-digit', minute: '2-digit'});
+  const d = n.toLocaleDateString('pt-BR', {weekday: 'long', day: 'numeric', month: 'long'});
+  $('date').textContent = d[0].toUpperCase() + d.slice(1);
+}
+clock(); tick();
+setInterval(clock, 1000); setInterval(tick, 1000);
+// mexe a tela alguns pixels a cada 5 min pra evitar marcar o monitor
+setInterval(() => document.body.style.transform = `translate(${(Math.random() - .5) * 8}px,${(Math.random() - .5) * 8}px)`, 300000);
+</script>
+</body>
+</html>
